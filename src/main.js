@@ -97,6 +97,46 @@ function init() {
   container.dataset.ledPanels=String(atmosphere.ledPanelCount);
   // Use the model's own rig and authored clips inside a movement parent.
   const loader=new GLTFLoader();
+  const audio = $('#birthday-audio');
+  const musicButton = $('#music-button');
+  let musicButtonUsed = false;
+  let musicPlaying = false;
+  let autoDanceEnabled = false;
+  let lastDance = null;
+
+  function updateMusicButton() {
+    musicButton.textContent = audio.paused || audio.ended ? 'Phát nhạc ♫' : 'Tạm dừng ♫';
+    musicButton.setAttribute('aria-pressed', String(!audio.paused && !audio.ended));
+  }
+
+  async function playMusic() {
+    try {
+      await audio.play();
+    } catch (error) {
+      updateMusicButton();
+      if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') {
+        musicButton.textContent = 'Thử phát lại ♫';
+      }
+    }
+  }
+
+  audio.addEventListener('play', () => {
+    autoDanceEnabled = true;
+    updateMusicButton();
+  });
+  audio.addEventListener('playing', () => { musicPlaying = true; });
+  for (const event of ['pause', 'ended', 'error']) {
+    audio.addEventListener(event, () => {
+      musicPlaying = false;
+      updateMusicButton();
+    });
+  }
+  musicButton.onclick = () => {
+    musicButtonUsed = true;
+    if (audio.paused || audio.ended) void playMusic();
+    else audio.pause();
+  };
+
   async function loadPlayer(){
     const gltf=await loader.loadAsync('/assets/tripo_convert_15eb50cf-e3db-4627-b703-1ef3be496a4b.glb');player=gltf.scene;
     const clips=gltf.animations;
@@ -129,14 +169,41 @@ function init() {
     scene.add(guest);obstacles.push({x,z,r:.45});
     container.dataset.stageGuestReady='true';
   }
-  loadPlayer().then(()=>{
-    loader.loadAsync('/assets/friend.glb').then(g=>{const b=new THREE.Box3().setFromObject(g.scene),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),s=2/sz.y;g.scene.scale.setScalar(s);g.scene.position.set(-7-c.x*s,-b.min.y*s,-9-c.z*s);scene.add(g.scene);obstacles.push({x:-7,z:-9,r:1.3})}).catch(console.error);
-    loadStageGuest().catch(e=>{console.error(e);container.dataset.stageGuestReady='false'});
-  }).catch(e=>{console.error(e);loading.textContent='Không tải được nhân vật. Hãy tải lại trang để thử lại.'});
-  function play(name,loop=true){const next=actions.get(name);if(!next||(next===currentAction&&!next.paused))return;if(currentAction)currentAction.fadeOut(.18);next.reset();next.enabled=true;next.paused=false;next.setEffectiveWeight(1);next.setEffectiveTimeScale(1);next.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);next.clampWhenFinished=!loop;next.fadeIn(.18).play();currentAction=next;}
+  async function loadFriend() {
+    const { scene: friend } = await loader.loadAsync('/assets/friend.glb');
+    const bounds = new THREE.Box3().setFromObject(friend);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const scale = 2 / bounds.getSize(new THREE.Vector3()).y;
+    friend.scale.setScalar(scale);
+    friend.position.set(-7 - center.x * scale, -bounds.min.y * scale, -9 - center.z * scale);
+    scene.add(friend);
+    obstacles.push({x:-7,z:-9,r:1.3});
+  }
+
+  loadPlayer().then(async () => {
+    await Promise.all([
+      loadFriend().catch(console.error),
+      loadStageGuest().catch(error => {
+        console.error(error);
+        container.dataset.stageGuestReady = 'false';
+      }),
+    ]);
+    if (!musicButtonUsed && audio.paused) void playMusic();
+  }).catch(error => {
+    console.error(error);
+    loading.textContent = 'Không tải được nhân vật. Hãy tải lại trang để thử lại.';
+  });
+
+  function playNextDance() {
+    const choices = ['dance_02', 'dance_05', 'heart_pose'].filter(name => name !== lastDance && actions.has(name));
+    if (!choices.length) return;
+    lastDance = choices[Math.floor(Math.random() * choices.length)];
+    play(lastDance, false);
+  }
+  function play(name,loop=true){const next=actions.get(name);const loopMode=loop?THREE.LoopRepeat:THREE.LoopOnce;if(!next||(next===currentAction&&!next.paused&&next.loop===loopMode))return;if(currentAction)currentAction.fadeOut(.18);next.reset();next.enabled=true;next.paused=false;next.setEffectiveWeight(1);next.setEffectiveTimeScale(1);next.setLoop(loopMode,loop?Infinity:1);next.clampWhenFinished=!loop;next.fadeIn(.18).play();currentAction=next;}
   function idle(){if(!idleAction)return;if(currentAction!==idleAction||!idleAction.paused){currentAction?.fadeOut(.2);idleAction.reset().setEffectiveWeight(1).fadeIn(.2).play();idleAction.time=.1;idleAction.paused=true;currentAction=idleAction}}
-  $('#play-animation').onclick=()=>{if(!player)return;keys.clear();velocity.set(0,0,0);performanceName=$('#animation-select').value;play(performanceName);$('#state-label').textContent=$('#animation-select').selectedOptions[0].text};
-  $('#stop-animation').onclick=()=>{performanceName=null;idle()};
+  $('#play-animation').onclick=()=>{if(!player)return;autoDanceEnabled=false;keys.clear();velocity.set(0,0,0);performanceName=$('#animation-select').value;play(performanceName);$('#state-label').textContent=$('#animation-select').selectedOptions[0].text};
+  $('#stop-animation').onclick=()=>{autoDanceEnabled=false;performanceName=null;idle()};
   function switchView(){firstPerson=!firstPerson;$('#camera-button').textContent=`Góc nhìn: ${firstPerson?'thứ nhất':'thứ ba'} · V`;$('#view-label').textContent=firstPerson?'Góc nhìn thứ nhất':'Góc nhìn thứ ba';}
   $('#camera-button').onclick=switchView;
   window.addEventListener('keydown',e=>{if($('#wish-dialog').open||['SELECT','INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){e.preventDefault();keys.add(k)}if(!e.repeat&&k==='v')switchView();if(!e.repeat&&k==='e'&&!$('#interaction').hidden)openWish()});
@@ -164,7 +231,15 @@ function init() {
       if(!paused)motor.advance(dt,direction,speed,valid);
       actor.position.copy(motor.renderPosition);actor.rotation.y=motor.renderAngle;
       if(!paused&&velocity.lengthSq()>.001){performanceName=null;const gait=keys.has('shift')?'run':'walk';play(gait);currentAction?.setEffectiveTimeScale(THREE.MathUtils.clamp(velocity.length()/locomotionSpeeds.get(gait),.25,2));$('#state-label').textContent=keys.has('shift')?'Huy Hoàng · Đang chạy':'Huy Hoàng · Đang đi';
-      }else if(!performanceName){idle();$('#state-label').textContent='Huy Hoàng · Sẵn sàng'}
+      }else if(!paused && !performanceName){
+        if (autoDanceEnabled && musicPlaying && !audio.paused) {
+          if (!lastDance || currentAction !== actions.get(lastDance) || currentAction.paused) playNextDance();
+          $('#state-label').textContent = 'Huy Hoàng · Đang biểu diễn';
+        } else {
+          idle();
+          $('#state-label').textContent = 'Huy Hoàng · Sẵn sàng';
+        }
+      }
       if(mixer&&!paused)mixer.update(dt);player.visible=!firstPerson;
       cameraDistance=THREE.MathUtils.damp(cameraDistance,zoomDistance,10,dt);const fov=firstPerson?THREE.MathUtils.mapLinear(cameraDistance,2,18,40,90):65;if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}target.copy(actor.position).add(headOffset);if(firstPerson){camera.position.copy(target);lookDirection.set(-Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).add(target);camera.lookAt(lookDirection)}else{desired.set(Math.sin(yaw)*Math.cos(pitch)*cameraDistance,Math.sin(pitch)*cameraDistance+.6,Math.cos(yaw)*Math.cos(pitch)*cameraDistance);if(initial)cameraOffset.copy(desired);else cameraOffset.lerp(desired,1-Math.exp(-10*dt));camera.position.copy(target).add(cameraOffset);camera.lookAt(target)}initial=false;
       $('#interaction').hidden=actor.position.distanceTo(cakePosition)>3.5;
@@ -180,5 +255,4 @@ function init() {
     container.dataset.zoom=String(cameraDistance);container.dataset.drawCalls=String(renderer.info.render.calls);container.dataset.position=JSON.stringify(actor.position.toArray());container.dataset.animation=currentAction?.getClip().name||'';container.dataset.view=firstPerson?'first':'third';container.dataset.ready=String(playerReady);
   });
 }
-const audio=$('#birthday-audio');$('#music-button').onclick=async()=>{if(audio.paused){try{await audio.play();$('#music-button').textContent='Tạm dừng ♫';$('#music-button').setAttribute('aria-pressed','true')}catch{$('#music-button').textContent='Thử phát lại ♫'}}else{audio.pause();$('#music-button').textContent='Phát nhạc ♫';$('#music-button').setAttribute('aria-pressed','false')}};
 function openWish(){keys.clear();$('#wish-dialog').showModal()}$('#wish-button').onclick=openWish;$('#interact-button').onclick=openWish;$('#close-dialog').onclick=()=>$('#wish-dialog').close();$('#celebrate-button').onclick=()=>$('#wish-dialog').close();$('#fullscreen-button').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('#fullscreen-button').textContent='Không hỗ trợ'}};
