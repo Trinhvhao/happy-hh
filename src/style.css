@@ -28,16 +28,24 @@ button:disabled, select:disabled { opacity: .6; cursor: wait; }
 button:focus-visible, select:focus-visible, #scene:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .hud { position: absolute; inset: 0 0 auto; padding: 24px 30px 36px; display: flex; justify-content: space-between; gap: 24px; background: linear-gradient(#151a2be8, #151a2b00); pointer-events: none; }
 .hud > * { pointer-events: auto; }
-.hud > div:first-child { flex-shrink: 0; }
+.identity { flex-shrink: 0; }
 h1 { font-family: Georgia, serif; font-size: clamp(20px, 2vw, 30px); line-height: 1.1; letter-spacing: -.025em; margin: 0; font-weight: 700; }
 .hud p { font-size: 13px; color: var(--muted); margin: 7px 0 0; }
-.tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; align-items: start; }
-.tools button { font-size: 12px; padding: 10px; }
-.zoom-tools { display: flex; gap: 4px; }
+.tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: start; }
+.tools button, .more-tools summary { font-size: 12px; padding: 10px 12px; white-space: nowrap; }
+.zoom-tools { display: flex; gap: 8px; }
 .zoom-tools button { min-width: 44px; padding: 8px; }
+.more-tools { position: relative; }
+.more-tools summary { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--cream); background: var(--panel-soft); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; list-style: none; }
+.more-tools summary::-webkit-details-marker { display: none; }
+.more-tools summary:hover, .more-tools[open] summary { background: #454052; border-color: var(--gold); }
+.more-tools summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.more-tools[open] summary span { transform: rotate(180deg); }
+.more-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 3; display: grid; gap: 8px; min-width: 160px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px #0005; }
+.more-menu button { text-align: left; }
 #wish-button, #celebrate-button, #interaction button { background: var(--gold); border-color: var(--gold); color: #32232a; font-weight: 700; }
 #wish-button:hover, #celebrate-button:hover, #interaction button:hover { background: #ffe2b8; }
-.status { position: absolute; top: 112px; left: 30px; display: flex; gap: 7px; pointer-events: none; }
+.status { display: flex; gap: 7px; margin-top: 18px; flex-wrap: wrap; pointer-events: none; }
 .status span { background: var(--panel); border: 1px solid var(--line); padding: 7px 11px; border-radius: 30px; font-size: 12px; }
 .status span:first-child::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rose); margin-right: 7px; }
 .instructions { position: absolute; bottom: 137px; left: 30px; padding: 14px 18px; border-left: 2px solid var(--rose); border-radius: 0 10px 10px 0; background: var(--panel); font-size: 12px; line-height: 1.8; pointer-events: none; }
@@ -59,9 +67,9 @@ dialog h2 { font-family: Georgia, serif; color: #8c3d50; line-height: 1.15; font
 @media(max-width:800px) {
   .hud { padding: 16px 16px 28px; flex-direction: column; gap: 10px; }
   .hud p { display: none; }
-  .tools { justify-content: flex-start; gap: 5px; }
-  .tools button { font-size: 12px; padding: 8px 10px; }
-  .status { top: 175px; left: 16px; max-width: calc(100% - 32px); flex-wrap: wrap; }
+  .tools { justify-content: flex-start; gap: 8px; }
+  .tools button, .more-tools summary { font-size: 12px; padding: 8px 10px; }
+  .status { margin-top: 10px; }
   .instructions, .hint { display: none; }
   .bottom-hud { left: 16px; right: 16px; bottom: 16px; }
   .animation-bar { gap: 6px; padding: 10px; }
@@ -73,5 +81,5 @@ dialog h2 { font-family: Georgia, serif; color: #8c3d50; line-height: 1.15; font
   .touch-move div { display: flex; gap: 6px; }
   .touch-move button { min-width: 46px; touch-action: none; background: var(--panel); }
 }
-@media(max-width:340px) { .status { top: 218px; } }
+@media(max-width:380px) { .tools { gap: 6px; } .zoom-tools { gap: 6px; } }
 @media(prefers-reduced-motion:reduce) { * { transition: none !important; } }

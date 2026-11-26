@@ -7,7 +7,7 @@ try{
  await page.goto(process.env.GAME_URL||'http://127.0.0.1:5174/');await page.waitForFunction(()=>document.querySelector('#scene').dataset.ready==='true',{},{timeout:60000});
  assert.equal(await page.locator('#scene').getAttribute('data-audience'),'84');assert.equal(await page.locator('#scene').getAttribute('data-led-panels'),'8');
  await page.screenshot({path:'/tmp/birthday-led-stage.png'});
- await page.click('#effects-button');const frozen=await page.locator('#scene').getAttribute('data-show-time');await page.waitForTimeout(400);assert.equal(await page.locator('#scene').getAttribute('data-show-time'),frozen,'Effects pause');
+ await page.locator('.more-tools summary').click();await page.click('#effects-button');const frozen=await page.locator('#scene').getAttribute('data-show-time');await page.waitForTimeout(400);assert.equal(await page.locator('#scene').getAttribute('data-show-time'),frozen,'Effects pause');
  await page.click('#effects-button');await page.waitForFunction(t=>Number(document.querySelector('#scene').dataset.showTime)>Number(t),frozen);
  await page.mouse.move(1000,450);await page.mouse.down();await page.mouse.move(372,420,{steps:12});await page.mouse.up();await page.waitForTimeout(1000);await page.screenshot({path:'/tmp/birthday-audience.png'});
  const calls=Number(await page.locator('#scene').getAttribute('data-draw-calls'));assert.ok(calls<110,'Audience is batched rather than hundreds of draw calls');
